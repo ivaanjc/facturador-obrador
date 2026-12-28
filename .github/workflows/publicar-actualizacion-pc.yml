@@ -1,0 +1,145 @@
+name: Publicar actualización PC
+
+# Cada vez que se sube una versión nueva de la app a main
+# (VERSION_ACTUAL en facturador2026.py), este flujo:
+#   1) compila facturador2026.exe en un Windows de GitHub,
+#   2) crea la release v<VERSION> con el .exe,
+#   3) actualiza version.json con la URL y el SHA-256.
+# A partir de ahí, en el PC de la tienda basta pulsar
+# «Buscar actualización» en la aplicación: se descarga, se
+# instala y se reinicia sola, sin tocar clientes, productos
+# ni el contador de facturas.
+# Si la release de esa versión ya existe, no recompila nada
+# (solo comprueba que version.json apunte a ella).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "facturador2026.py"
+      - "requirements.txt"
+      - ".github/workflows/publicar-actualizacion-pc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-actualizacion-pc
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Leer la versión de la aplicación
+        id: version
+        shell: pwsh
+        run: |
+          $texto = Get-Content facturador2026.py -Raw
+          if ($texto -match 'VERSION_ACTUAL = "([^"]+)"') {
+            $version = $Matches[1]
+          } else {
+            throw "No se encontró VERSION_ACTUAL en facturador2026.py"
+          }
+          Write-Host "Versión: $version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Comprobar si la release ya existe
+        id: release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.version.outputs.version }}" --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "La release ya existe; no se recompila."
+            "existe=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "existe=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Instalar dependencias
+        if: steps.release.outputs.existe == 'false'
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Compilar facturador2026.exe
+        if: steps.release.outputs.existe == 'false'
+        shell: pwsh
+        run: |
+          $argumentos = @(
+            "--noconsole", "--onefile", "--clean",
+            "--name", "facturador2026",
+            "--add-data", "logo.png;."
+          )
+          if (Test-Path "logo_marca.png") {
+            $argumentos += @("--add-data", "logo_marca.png;.")
+          }
+          if (Test-Path "icono.ico") {
+            $argumentos += @("--icon", "icono.ico", "--add-data", "icono.ico;.")
+          } elseif (Test-Path "fuentes-letra/icono.ico") {
+            $argumentos += @("--icon", "fuentes-letra/icono.ico",
+                             "--add-data", "fuentes-letra/icono.ico;fuentes-letra")
+          }
+          if (Test-Path "flecha.png") {
+            $argumentos += @("--add-data", "flecha.png;.")
+          }
+          $argumentos += "facturador2026.py"
+          python -m PyInstaller @argumentos
+          if (-not (Test-Path "dist/facturador2026.exe")) {
+            throw "No se generó dist/facturador2026.exe"
+          }
+
+      - name: Crear la release con el .exe
+        if: steps.release.outputs.existe == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" `
+            dist/facturador2026.exe `
+            --title "Versión ${{ steps.version.outputs.version }}" `
+            --notes "Actualización de Facturación Obrador Belis para PC. En la aplicación, pulsa «Buscar actualización» y se instalará sola."
+
+      - name: Actualizar version.json
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          if (-not (Test-Path "dist/facturador2026.exe")) {
+            # La release ya existía: descargar su .exe para calcular el SHA-256.
+            New-Item -ItemType Directory -Force dist | Out-Null
+            gh release download "v$version" --pattern facturador2026.exe --dir dist
+          }
+          $sha = (Get-FileHash dist/facturador2026.exe -Algorithm SHA256).Hash.ToLower()
+          $datos = [ordered]@{
+            version = $version
+            url = "https://github.com/${{ github.repository }}/releases/download/v$version/facturador2026.exe"
+            sha256 = $sha
+          }
+          $datos | ConvertTo-Json | Set-Content version.json -Encoding UTF8
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          if (git diff --cached --quiet) {
+            Write-Host "version.json ya estaba al día."
+          } else {
+            git commit -m "Publicar version $version para actualizacion automatica"
+            git push origin HEAD:main
+          }
