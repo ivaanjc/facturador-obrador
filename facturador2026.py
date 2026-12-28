@@ -72,7 +72,7 @@ from PySide6.QtWidgets import (
 )
 
 # --- CONTROL DE VERSIONES Y ACTUALIZACIONES ---
-VERSION_ACTUAL = "2.0.2"
+VERSION_ACTUAL = "2.0.3"
 URL_VERSION_REMOTA = (
     "https://raw.githubusercontent.com/ivaanjc/facturador-obrador/main/version.json"
 )
@@ -751,6 +751,34 @@ QMessageBox QPushButton:hover {
 """
 
 
+# Ajustes de diseño para pantallas pequeñas o con la escala de
+# Windows subida (p. ej. un portátil de 13,3" a 1280x720 lógicos):
+# mismos controles y textos legibles, con menos aire alrededor.
+# Se aplica encima de ESTILO solo en modo compacto.
+ESTILO_COMPACTO = """
+#marcaTitulo { font-size: 22px; }
+#logoMarca { border-radius: 14px; padding: 4px; }
+#selectorTipo QPushButton { font-size: 14px; padding: 7px 4px; }
+#barraLateral QComboBox, #barraLateral QLineEdit,
+#barraLateral QTextEdit { padding: 7px 10px; border-radius: 11px; }
+.botonEngranaje {
+    min-width: 38px; max-width: 38px; min-height: 36px; max-height: 36px;
+    border-radius: 11px; font-size: 15px;
+}
+#botonAnadir { font-size: 15px; padding: 10px; border-radius: 13px; }
+.botonFantasmaClaro { padding: 7px; border-radius: 11px; }
+#tituloDocumento { font-size: 25px; }
+#insigniaDocumento { padding: 8px 14px; font-size: 14px; border-radius: 13px; }
+#tarjetaDocumento { border-radius: 18px; }
+#tituloArticulos { font-size: 16px; }
+#tarjetaTotales { border-radius: 14px; }
+#etiquetaTotalFinal { font-size: 17px; }
+#valorTotalFinal { font-size: 24px; }
+#botonLimpiar { padding: 9px 14px; border-radius: 12px; }
+#botonGenerar { font-size: 16px; padding: 11px 24px; border-radius: 13px; }
+"""
+
+
 def _ruta_flecha_desplegable():
     """Flecha de los desplegables: flecha.png si está junto a la app
     y, si no (en un clon de GitHub no está), una dibujada por código
@@ -1403,8 +1431,26 @@ class FacturadorApp(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"Facturación Obrador Belis · v{VERSION_ACTUAL}")
-        self.resize(1220, 780)
-        self.setMinimumSize(1040, 640)
+        self._compacto = None
+        self._muy_compacto = None
+        # La ventana inicial cabe en el área útil de la pantalla
+        # (sin contar la barra de tareas) y nunca supera 1220x780.
+        # En portátiles pequeños o con la escala de Windows subida
+        # (p. ej. 1920x1080 al 150% = 1280x720 lógicos) arranca más
+        # pequeña y en modo compacto, en vez de salirse por abajo.
+        pantalla = QApplication.primaryScreen()
+        if pantalla is not None:
+            util = pantalla.availableGeometry()
+            ancho = min(1220, util.width())
+            alto = min(780, util.height())
+            self.setMinimumSize(min(920, util.width()),
+                                min(540, util.height()))
+            self.resize(ancho, alto)
+            self.move(util.x() + max(0, (util.width() - ancho) // 2),
+                      util.y() + max(0, (util.height() - alto) // 2))
+        else:
+            self.setMinimumSize(920, 540)
+            self.resize(1220, 780)
         if os.path.exists(ICO_FILE):
             self.setWindowIcon(QIcon(ICO_FILE))
 
@@ -1459,6 +1505,7 @@ class FacturadorApp(QMainWindow):
         self._comprobador = None
 
         self.crear_interfaz()
+        self._aplicar_modo_compacto(self._es_compacto())
         self.actualizar_combos()
         self.refrescar_tabla()
         self._actualizar_cabecera_documento()
@@ -1491,7 +1538,9 @@ class FacturadorApp(QMainWindow):
         barra = QFrame()
         barra.setObjectName("barraLateral")
         barra.setFixedWidth(384)
+        self.barra_lateral = barra
         layout = QVBoxLayout(barra)
+        self.layout_barra = layout
         layout.setContentsMargins(26, 24, 26, 22)
         layout.setSpacing(12)
 
@@ -1505,6 +1554,7 @@ class FacturadorApp(QMainWindow):
         pix = pixmap_logo(LOGO_MARCA_FILE, 62, 52)
         if not pix.isNull():
             logo.setPixmap(pix)
+        self.logo_marca = logo
         fila_marca.addWidget(logo)
         textos_marca = QVBoxLayout()
         textos_marca.setSpacing(1)
@@ -1599,6 +1649,7 @@ class FacturadorApp(QMainWindow):
         layout.addLayout(fila_campos)
 
         btn_add = QPushButton("+  Añadir a la lista")
+        self.btn_add = btn_add
         btn_add.setObjectName("botonAnadir")
         btn_add.setCursor(Qt.PointingHandCursor)
         btn_add.clicked.connect(self.agregar_item)
@@ -1612,6 +1663,7 @@ class FacturadorApp(QMainWindow):
             clase="notaLateral",
         )
         nota_impresora.setWordWrap(True)
+        self.nota_impresora = nota_impresora
         layout.addWidget(nota_impresora)
 
         self.btn_check_update = QPushButton("Buscar actualización")
@@ -1628,6 +1680,88 @@ class FacturadorApp(QMainWindow):
         nota_version.setAlignment(Qt.AlignCenter)
         layout.addWidget(nota_version)
         return barra
+
+    # ---------- modo compacto (pantallas pequeñas) ----------
+    def _es_compacto(self):
+        """Compacto si la ventana es baja o estrecha: pantallas de
+        portátil pequeño o con la escala de Windows subida."""
+        return self.width() < 1180 or self.height() < 760
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        if not hasattr(self, "barra_lateral"):
+            return
+        compacto = self._es_compacto()
+        muy_compacto = compacto and self.height() < 600
+        if compacto != self._compacto or muy_compacto != self._muy_compacto:
+            self._aplicar_modo_compacto(compacto, muy_compacto)
+        # Con el alto muy justo, el subtítulo sobra: fuera.
+        self.subtitulo_documento.setVisible(self.height() >= 640)
+
+    def _aplicar_modo_compacto(self, compacto, muy_compacto=False):
+        """Compacta o restaura el diseño según el tamaño.
+
+        Mismos controles y flujo; en compacto la barra lateral es
+        más estrecha, el emisor más bajo, la nota de la impresora
+        se oculta y márgenes, espaciados y paddings se reducen
+        para que todo quepa sin solaparse en pantallas lógicas
+        pequeñas (1366x768, o 1920x1080 con escala al 150%).
+        """
+        self._compacto = compacto
+        self._muy_compacto = muy_compacto
+        if compacto:
+            self.barra_lateral.setFixedWidth(320)
+            self.layout_barra.setContentsMargins(18, 14, 18, 12)
+            self.layout_barra.setSpacing(8)
+            self.logo_marca.setFixedSize(58, 48)
+            pix = pixmap_logo(LOGO_MARCA_FILE, 46, 38)
+            if not pix.isNull():
+                self.logo_marca.setPixmap(pix)
+            self.txt_emisor.setFixedHeight(64)
+            self.nota_impresora.setVisible(False)
+            self.layout_zona.setContentsMargins(18, 14, 18, 10)
+            self.layout_zona.setSpacing(9)
+            self.layout_tarjeta.setContentsMargins(16, 12, 16, 12)
+            self.layout_tarjeta.setSpacing(8)
+            self.fila_inferior.setSpacing(14)
+            self.layout_totales.setContentsMargins(14, 8, 14, 8)
+            self.layout_totales.setSpacing(2)
+            self.lbl_base.setMinimumWidth(90)
+            self.lbl_iva.setMinimumWidth(90)
+            self.lbl_estado.setFixedHeight(24)
+            if muy_compacto:
+                # Alto muy justo (ventana mínima): un poco más de
+                # recorte para que ningún campo quede aplastado.
+                self.layout_barra.setContentsMargins(16, 10, 16, 8)
+                self.layout_barra.setSpacing(6)
+                self.logo_marca.setFixedSize(52, 42)
+                pix = pixmap_logo(LOGO_MARCA_FILE, 40, 32)
+                if not pix.isNull():
+                    self.logo_marca.setPixmap(pix)
+                self.txt_emisor.setFixedHeight(54)
+            self.setStyleSheet(estilo_aplicacion() + ESTILO_COMPACTO)
+        else:
+            self.barra_lateral.setFixedWidth(384)
+            self.layout_barra.setContentsMargins(26, 24, 26, 22)
+            self.layout_barra.setSpacing(12)
+            self.logo_marca.setFixedSize(76, 64)
+            pix = pixmap_logo(LOGO_MARCA_FILE, 62, 52)
+            if not pix.isNull():
+                self.logo_marca.setPixmap(pix)
+            self.txt_emisor.setFixedHeight(110)
+            self.nota_impresora.setVisible(True)
+            self.layout_zona.setContentsMargins(30, 26, 30, 18)
+            self.layout_zona.setSpacing(13)
+            self.layout_tarjeta.setContentsMargins(24, 20, 24, 20)
+            self.layout_tarjeta.setSpacing(12)
+            self.fila_inferior.setSpacing(24)
+            self.layout_totales.setContentsMargins(20, 12, 20, 12)
+            self.layout_totales.setSpacing(3)
+            self.lbl_base.setMinimumWidth(110)
+            self.lbl_iva.setMinimumWidth(110)
+            self.lbl_estado.setFixedHeight(28)
+            self.setStyleSheet("")
+        self.subtitulo_documento.setVisible(self.height() >= 640)
 
     def _crear_combo(self):
         combo = QComboBox()
@@ -1655,6 +1789,7 @@ class FacturadorApp(QMainWindow):
     def _crear_zona_principal(self):
         zona = QWidget()
         layout = QVBoxLayout(zona)
+        self.layout_zona = layout
         layout.setContentsMargins(30, 26, 30, 18)
         layout.setSpacing(13)
 
@@ -1671,6 +1806,7 @@ class FacturadorApp(QMainWindow):
             nombre="subtituloDocumento",
         )
         subtitulo.setWordWrap(True)
+        self.subtitulo_documento = subtitulo
         titulos.addWidget(subtitulo)
         cabecera.addLayout(titulos)
         cabecera.addStretch()
@@ -1687,6 +1823,7 @@ class FacturadorApp(QMainWindow):
         tarjeta.setObjectName("tarjetaDocumento")
         aplicar_sombra(tarjeta, desenfoque=34, desplazamiento=8, opacidad=42)
         tarjeta_layout = QVBoxLayout(tarjeta)
+        self.layout_tarjeta = tarjeta_layout
         tarjeta_layout.setContentsMargins(24, 20, 24, 20)
         tarjeta_layout.setSpacing(12)
 
@@ -1735,6 +1872,7 @@ class FacturadorApp(QMainWindow):
 
         # Totales y acciones
         fila_inferior = QHBoxLayout()
+        self.fila_inferior = fila_inferior
         fila_inferior.setSpacing(24)
 
         self.btn_limpiar = QPushButton("Limpiar lista")
@@ -1752,6 +1890,7 @@ class FacturadorApp(QMainWindow):
             tarjeta_totales, desenfoque=20, desplazamiento=4, opacidad=34
         )
         totales = QVBoxLayout(tarjeta_totales)
+        self.layout_totales = totales
         totales.setContentsMargins(20, 12, 20, 12)
         totales.setSpacing(3)
         self.lbl_base = QLabel()
@@ -2014,11 +2153,16 @@ class FacturadorApp(QMainWindow):
         if not self.items_factura:
             vacio = QWidget()
             vacio_layout = QVBoxLayout(vacio)
-            vacio_layout.setContentsMargins(0, 34, 0, 34)
+            margen_vacio = 12 if self._compacto else 34
+            vacio_layout.setContentsMargins(0, margen_vacio, 0, margen_vacio)
             vacio_layout.setSpacing(6)
             logo = QLabel()
             logo.setAlignment(Qt.AlignCenter)
-            pix = pixmap_logo(LOGO_MARCA_FILE, 120, 82)
+            pix = pixmap_logo(
+                LOGO_MARCA_FILE,
+                84 if self._compacto else 120,
+                58 if self._compacto else 82,
+            )
             if not pix.isNull():
                 logo.setPixmap(pix)
             vacio_layout.addWidget(logo)

@@ -1,10 +1,13 @@
-# Facturación Obrador Belis — PC (v2.0.2)
+# Facturación Obrador Belis — PC (v2.0.3)
 
 Nueva versión de escritorio de la aplicación del repositorio
 `ivaanjc/facturador-obrador`, con la **misma funcionalidad** que la
 versión 1.0.2 y un diseño renovado, más bonito y más fácil de usar
 (degradado cálido en la barra lateral, tarjetas con sombra suave,
 totales destacados y filas de artículos con efecto al pasar el ratón).
+La ventana se adapta a pantallas pequeñas y a la escala de Windows:
+en portátiles de 13,3" o con la escala subida arranca en un modo
+compacto ordenado, con los mismos controles.
 
 ## Qué hace (igual que antes)
 

@@ -1,9 +1,12 @@
-FACTURACIÓN OBRADOR BELIS — PC (v2.0.2)
+FACTURACIÓN OBRADOR BELIS — PC (v2.0.3)
 =======================================
 
 Es la misma aplicación de siempre, con un diseño nuevo y más bonito:
 factura simplificada o ticket, clientes, productos, contador anual
 y PDF de 80 mm listo para la impresora Epson TM-T20.
+Se adapta a pantallas pequeñas y a la escala de Windows: en
+portátiles de 13,3" o con la escala subida se ve en un modo
+compacto ordenado, con los mismos controles de siempre.
 
 CÓMO ABRIRLA EN WINDOWS
 -----------------------
