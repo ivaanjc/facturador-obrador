@@ -1,0 +1,68 @@
+FACTURACIÓN OBRADOR BELIS — PC (v2.0.2)
+=======================================
+
+Es la misma aplicación de siempre, con un diseño nuevo y más bonito:
+factura simplificada o ticket, clientes, productos, contador anual
+y PDF de 80 mm listo para la impresora Epson TM-T20.
+
+CÓMO ABRIRLA EN WINDOWS
+-----------------------
+Opción recomendada (crear el programa .exe):
+  1. Haz doble clic en "Compilar EXE.bat" y espera a que termine.
+     La primera vez necesita internet y Python instalado.
+  2. El programa queda en la carpeta "dist", con el nombre
+     facturador2026.exe.
+
+Opción rápida (sin compilar):
+  Haz doble clic en "Abrir aplicacion.bat".
+
+ANTES DE USARLA EN LA TIENDA (IMPORTANTE)
+----------------------------------------
+Copia junto al nuevo facturador2026.exe tus archivos actuales:
+  - clientes.json
+  - productos.json
+  - config.json   <-- este lleva el número de factura por el que vas.
+                      Si no lo copias, la numeración empezaría en 001.
+
+DÓNDE SE GUARDAN LOS PDF
+------------------------
+Como en el móvil: en la carpeta de cada cliente directamente en el
+Escritorio, por ejemplo:
+  Escritorio\Silem\Factura_Silem_28_12_2026.pdf
+La carpeta se crea sola la primera vez. El nombre lleva la fecha de
+hoy (día_mes_año); para tickets empieza por Ticket_. Si ese día ya
+hay una factura de ese cliente, la siguiente se guarda con _2 al
+final, luego _3, etc., sin borrar ninguna. Al generar el PDF se
+abre solo y abajo se indica en qué carpeta ha quedado guardado.
+
+SINCRONIZACIÓN CON EL MÓVIL (NÚMERO DE FACTURA)
+----------------------------------------------
+El móvil es el que manda en el número de factura. Cuando se factura
+desde el móvil, el puente del ordenador actualiza el config.json de
+esta aplicación, y la aplicación lo relee ella sola cada pocos
+segundos, al volver a su ventana y antes de generar un documento:
+el número se pone al día sin cerrar nada y nunca va hacia atrás.
+Si se factura desde el ordenador, el contador avanza igual y el
+móvil se pondrá al día en su siguiente sincronización. Los tickets
+no consumen número de factura.
+
+Al instalarlo hay que dejar el puente apuntando al config.json de
+esta aplicación (el que está junto al facturador2026.exe); cómo se
+hace está en el LEEME del puente.
+
+IMPRIMIR EN LA EPSON TM-T20
+--------------------------
+El ticket está preparado para que no se corten los bordes: el papel
+es de 80 mm, pero la impresora solo imprime 72 mm, y el contenido
+va dentro de esa zona con un pequeño margen de seguridad.
+
+Al imprimir el PDF deja: escala 100 % (tamaño real), papel
+80 x 220 mm y márgenes mínimos. No uses "Ajustar a la página".
+
+ACTUALIZAR LA APLICACIÓN
+------------------------
+Pulsa "Buscar actualización" dentro de la aplicación: si hay una
+versión nueva, se descarga, se instala y la aplicación se reinicia
+sola. Tus clientes, productos y el número de factura no se tocan.
+
+Más detalles en README.md.
