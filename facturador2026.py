@@ -72,7 +72,7 @@ from PySide6.QtWidgets import (
 )
 
 # --- CONTROL DE VERSIONES Y ACTUALIZACIONES ---
-VERSION_ACTUAL = "2.0.4"
+VERSION_ACTUAL = "2.0.5"
 URL_VERSION_REMOTA = (
     "https://raw.githubusercontent.com/ivaanjc/facturador-obrador/main/version.json"
 )
@@ -908,9 +908,22 @@ def contenido_script_actualizacion(ruta_nueva, destino):
     por el nuevo y vuelve a abrir la aplicación."""
     nueva = ruta_nueva.replace("%", "%%")
     actual = destino.replace("%", "%%")
+    carpeta = destino.replace("/", "\\").rsplit("\\", 1)[0].replace("%", "%%")
     return (
         "@echo off\r\n"
         "setlocal\r\n"
+        # PyInstaller (onefile) deja variables de entorno que apuntan
+        # a la carpeta temporal de la versión que se está cerrando.
+        # Si el .exe nuevo las hereda, intenta cargar sus DLL desde
+        # esa carpeta ya borrada y da error de DLL al abrirse solo
+        # (a mano funciona). Se limpian antes de relanzar.
+        "set _PYI_APPLICATION_HOME_DIR=\r\n"
+        "set _PYI_ARCHIVE_FILE=\r\n"
+        "set _PYI_PARENT_PROCESS_LEVEL=\r\n"
+        "set _PYI_SPLASH_IPC=\r\n"
+        "set _MEIPASS2=\r\n"
+        "set PYTHONHOME=\r\n"
+        "set PYTHONPATH=\r\n"
         "set intentos=0\r\n"
         ":esperar\r\n"
         "timeout /t 1 /nobreak >nul\r\n"
@@ -919,7 +932,7 @@ def contenido_script_actualizacion(ruta_nueva, destino):
         "set /a intentos+=1\r\n"
         "if %intentos% LSS 30 goto esperar\r\n"
         ":listo\r\n"
-        f'start "" "{actual}"\r\n'
+        f'start "" /d "{carpeta}" "{actual}"\r\n'
         'del "%~f0"\r\n'
     )
 
