@@ -1,4 +1,4 @@
-# Facturación Obrador Belis — PC (v2.0.3)
+# Facturación Obrador Belis — PC (v2.0.4)
 
 Nueva versión de escritorio de la aplicación del repositorio
 `ivaanjc/facturador-obrador`, con la **misma funcionalidad** que la

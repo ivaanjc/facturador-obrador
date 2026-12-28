@@ -1,4 +1,4 @@
-FACTURACIÓN OBRADOR BELIS — PC (v2.0.3)
+FACTURACIÓN OBRADOR BELIS — PC (v2.0.4)
 =======================================
 
 Es la misma aplicación de siempre, con un diseño nuevo y más bonito:

@@ -72,7 +72,7 @@ from PySide6.QtWidgets import (
 )
 
 # --- CONTROL DE VERSIONES Y ACTUALIZACIONES ---
-VERSION_ACTUAL = "2.0.3"
+VERSION_ACTUAL = "2.0.4"
 URL_VERSION_REMOTA = (
     "https://raw.githubusercontent.com/ivaanjc/facturador-obrador/main/version.json"
 )
